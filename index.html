@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<title>Rewind Charts</title>
+<style>
+/* Colours sampled from the user's own light and dark reference screenshots (private build). */
+:root{
+  --bg:#ffffff; --ink:#000000; --hdr:#6f6f6f; --muted:#8a8a8e; --line:#cccccc; --grid:#ececec;
+  --bull:#004c64; --bear:#000000; --ask:#fe0101; --bid:#33649c; --bidtxt:#ffffff; --bidsub:#c9d8ec;
+  --pend:#1d8ff3; --sellc:#fe0101; --cross:#6a6a6a;
+  --tabbar:#fdfdfd; --tabpill:#ebebeb; --tabink:#1c1c1e; --tabact:#1d8ff3;
+  --panel:#f4f4f6; --row:#ffffff; --pos:#1d8ff3; --neg:#fe0101;
+  --axis:76px; --tabh:62px;
+}
+html[data-theme=dark]{
+  --bg:#000000; --ink:#ffffff; --hdr:#d8d8d8; --muted:#8e8e93; --line:#cccccc; --grid:#161616;
+  --bull:#2253cd; --bear:#dd5e56; --ask:#dd5e56; --bid:#51a399; --bidtxt:#0b2f2a; --bidsub:#1d5a52;
+  --pend:#3b9cff; --sellc:#dd5e56; --cross:#9a9a9a;
+  --tabbar:#121212; --tabpill:#343434; --tabink:#ffffff; --tabact:#3b9cff;
+  --panel:#111113; --row:#1a1a1c; --pos:#3b9cff; --neg:#dd5e56;
+}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Roboto,Arial,sans-serif;font-size:16px}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.screen{display:none;flex:1;min-height:0;flex-direction:column;position:relative}
+.screen.on{display:flex}
+/* ---- chart screen ---- */
+.hdr{height:44px;flex:none;display:flex;align-items:center;padding:0 12px 0 16px;color:var(--hdr)}
+.hdr .tf{font-size:19px;font-weight:600;letter-spacing:-.3px;background:none;border:0;color:var(--hdr);padding:6px 6px 6px 0;min-width:54px;text-align:left;font-family:inherit}
+.hdr .sp{flex:1}
+.ib{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;color:var(--hdr)}
+.ib.on{color:var(--tabact)}
+.ib svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ib.col svg{stroke:none}
+#plotwrap{flex:1;min-height:0;position:relative;margin-bottom:calc(var(--tabh) + 28px + env(safe-area-inset-bottom,0px))}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.rbar{position:absolute;left:8px;bottom:34px;display:flex;align-items:center;gap:2px;background:color-mix(in srgb,var(--bg) 88%,transparent);
+  border:1px solid var(--line);border-radius:22px;padding:3px 4px}
+.rbar button{width:36px;height:34px;border:0;background:none;color:var(--ink);font-size:15px;border-radius:17px;display:grid;place-items:center;font-family:inherit}
+.rbar button svg{width:19px;height:19px;fill:currentColor}
+.rbar button.go{background:var(--tabact);color:#fff}
+.rbar .spd{font-size:12.5px;width:auto;padding:0 8px;color:var(--muted);font-weight:600}
+.more{position:absolute;right:6px;bottom:30px;width:44px;height:36px;border:0;background:none;color:var(--ink);font-size:26px;letter-spacing:1px;line-height:1}
+/* ---- tab bar ---- */
+#tabbar{position:fixed;left:21px;right:21px;bottom:calc(14px + env(safe-area-inset-bottom,0px));height:var(--tabh);border-radius:32px;background:var(--tabbar);
+  display:flex;align-items:center;justify-content:space-between;padding:0 6px;box-shadow:0 2px 14px rgba(0,0,0,.18);z-index:20}
+html[data-theme=dark] #tabbar{box-shadow:0 0 0 1px #1f1f1f}
+#tabbar button{flex:1;height:52px;border:0;background:none;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  color:var(--tabink);font-size:12.5px;font-weight:500;font-family:inherit;letter-spacing:.1px}
+#tabbar button.on{background:var(--tabpill);color:var(--tabact);flex:1.15}
+#tabbar svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* ---- list screens ---- */
+.ttl{height:44px;flex:none;display:flex;align-items:center;padding:0 16px;font-size:19px;font-weight:700}
+.ttl .sp{flex:1}
+.ttl button{border:0;background:none;color:var(--tabact);font-size:16px;font-weight:600;padding:8px 0 8px 14px;font-family:inherit}
+.scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 calc(var(--tabh) + 36px + env(safe-area-inset-bottom,0px))}
+.qrow{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--grid)}
+.qrow .l{flex:1}.qrow .s{font-weight:700;font-size:18px}.qrow .d{font-size:13px;color:var(--muted);margin-top:2px}
+.qrow .p{text-align:right;font-variant-numeric:tabular-nums}.qrow .p b{font-size:22px;font-weight:500;display:block;line-height:1.15}
+.up{color:var(--pos)}.dn{color:var(--neg)}
+.sec{padding:14px 16px 6px;font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.kv{display:flex;justify-content:space-between;padding:11px 16px;border-bottom:1px solid var(--grid);font-size:16px}
+.kv span:first-child{color:var(--muted)}.kv b{font-weight:600;font-variant-numeric:tabular-nums}
+.pos{padding:12px 16px;border-bottom:1px solid var(--grid)}
+.pos .t{display:flex;justify-content:space-between;font-weight:700;font-size:16px}
+.pos .u{display:flex;justify-content:space-between;color:var(--muted);font-size:13.5px;margin-top:3px;font-variant-numeric:tabular-nums}
+.pos .a{margin-top:8px;display:flex;gap:8px}
+.chip{border:1px solid var(--line);background:none;color:var(--ink);border-radius:16px;padding:6px 14px;font-size:14px;font-family:inherit}
+.btn{border:0;border-radius:12px;padding:13px 16px;font-size:16px;font-weight:700;font-family:inherit;color:#fff;background:var(--tabact)}
+.btn.red{background:var(--sellc)}.btn.gray{background:var(--tabpill);color:var(--ink)}
+.seg{display:flex;margin:6px 16px 8px;background:var(--tabpill);border-radius:10px;padding:2px}
+.seg button{flex:1;border:0;background:none;padding:8px;border-radius:8px;font-size:14.5px;font-weight:600;color:var(--ink);font-family:inherit}
+.seg button.on{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.grid2 .kv{border-right:1px solid var(--grid)}
+.form{padding:6px 16px}
+.form label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+.form input,.form select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:17px;background:var(--bg);color:var(--ink);font-family:inherit;font-variant-numeric:tabular-nums}
+.row2{display:flex;gap:10px}.row2>*{flex:1}
+.msg{padding:8px 16px;font-size:13.5px;color:var(--muted)}.msg.err{color:var(--neg)}
+.note{padding:10px 16px;font-size:12.5px;color:var(--muted);line-height:1.45}
+/* ---- sheet ---- */
+#sheetbg{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:40;display:none}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-height:88%;background:var(--bg);border-radius:20px 20px 0 0;z-index:41;display:none;flex-direction:column;
+  padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -4px 30px rgba(0,0,0,.3)}
+#sheet.on,#sheetbg.on{display:flex}
+#sheet .h{display:flex;align-items:center;padding:14px 16px 6px;font-size:18px;font-weight:700}
+#sheet .h .sp{flex:1}#sheet .h button{border:0;background:none;color:var(--tabact);font-size:16px;font-weight:600;font-family:inherit}
+#sheet .b{overflow-y:auto;padding-bottom:14px}
+.opt{padding:14px 16px;border-bottom:1px solid var(--grid);font-size:17px;display:flex;justify-content:space-between}
+.opt.on{color:var(--tabact);font-weight:700}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + 60px);background:rgba(30,30,30,.92);color:#fff;padding:9px 16px;border-radius:18px;font-size:14px;z-index:60;display:none;max-width:86%;text-align:center}
+canvas.eq{width:100%;height:110px;display:block}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- QUOTES -->
+  <section class="screen" id="scr-quotes">
+    <div class="ttl">Quotes</div>
+    <div class="scroll" id="quotesBody"></div>
+  </section>
+
+  <!-- CHART -->
+  <section class="screen on" id="scr-chart">
+    <div class="hdr">
+      <button class="tf" id="tfBtn">M5</button>
+      <span class="sp"></span>
+      <button class="ib" id="btnCross" aria-label="Crosshair"><svg viewBox="0 0 28 28"><path d="M14 3v6M14 19v6M3 14h6M19 14h6"/><circle cx="14" cy="14" r=".9" fill="currentColor"/></svg></button>
+      <button class="ib" id="btnInd" aria-label="Indicators"><svg viewBox="0 0 28 28"><path d="M18.5 5.5c-2.8-.9-4.2.6-4.7 3.1L12.4 15c-.5 2.6-1.8 4.2-4.6 3.4M9.5 12.5h8.5"/></svg></button>
+      <button class="ib" id="btnObj" aria-label="Orders"><svg viewBox="0 0 28 28"><circle cx="16.5" cy="9" r="4.5"/><path d="M5 22h13l-6.5-11zM5 5v17"/></svg></button>
+      <button class="ib col" id="btnReplay" aria-label="Replay"><svg viewBox="0 0 28 28"><path d="M14 2a12 12 0 1 0 12 12h-12z" fill="#2f6fd0"/><path d="M14 2v12h12A12 12 0 0 0 14 2z" fill="#e0574f"/><circle cx="14" cy="14" r="8.3" fill="var(--bg)"/><path d="M14 8.5V14l3.8 2.6" stroke="var(--hdr)" stroke-width="2" fill="none"/></svg></button>
+      <button class="ib col" id="btnTrade" aria-label="New order"><svg viewBox="0 0 28 28"><rect x="2" y="7" width="24" height="14" rx="5" fill="#2f6fd0"/><path d="M2 12a5 5 0 0 1 5-5h8v14H7a5 5 0 0 1-5-5z" fill="#e0574f"/><rect x="9" y="11.5" width="10" height="5" rx="2.5" fill="#fff"/></svg></button>
+    </div>
+    <div id="plotwrap">
+      <canvas id="cv"></canvas>
+      <div class="rbar" id="rbar">
+        <button id="rStart" aria-label="Restart"><svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM20 5v14L9.5 12z"/></svg></button>
+        <button id="rPlay" class="go" aria-label="Play"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg></button>
+        <button id="rStep" aria-label="Step"><svg viewBox="0 0 24 24"><path d="M15.6 5H18v14h-2.4zM4 5v14l10.5-7z"/></svg></button>
+        <button id="rSpd" class="spd">10×</button>
+      </div>
+      <button class="more" id="btnMore" aria-label="More">•••</button>
+    </div>
+  </section>
+
+  <!-- TRADE -->
+  <section class="screen" id="scr-trade">
+    <div class="ttl">Trade<span class="sp"></span><button id="tNew">New Order</button></div>
+    <div class="scroll" id="tradeBody"></div>
+  </section>
+
+  <!-- HISTORY -->
+  <section class="screen" id="scr-history">
+    <div class="ttl">History</div>
+    <div class="seg" id="histSeg"><button data-s="deals" class="on">Deals</button><button data-s="bt">Backtest</button></div>
+    <div class="scroll" id="histBody"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="screen" id="scr-settings">
+    <div class="ttl">Settings</div>
+    <div class="scroll" id="setBody"></div>
+  </section>
+
+  <nav id="tabbar">
+    <button data-t="quotes"><svg viewBox="0 0 28 28"><path d="M9 22V7M5 11l4-4 4 4M19 6v15M15 17l4 4 4-4"/></svg>Quotes</button>
+    <button data-t="chart" class="on"><svg viewBox="0 0 28 28"><path d="M8 3v22M8 8h-3v10h3M8 8h3v10H8M20 3v22M20 6h-3v11h3M20 6h3v11h-3" stroke-width="1.7"/></svg>Chart</button>
+    <button data-t="trade"><svg viewBox="0 0 28 28"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M7 19l5-6 4 3 5-7"/></svg>Trade</button>
+    <button data-t="history"><svg viewBox="0 0 28 28"><path d="M4.5 14a9.5 9.5 0 1 0 3-7M4 5v5h5M14 8.5V14l4 2.5"/></svg>History</button>
+    <button data-t="settings"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="3.6"/><path d="M14 3l1.9 2.7 3.2-.9.9 3.2 3.2.9-.9 3.2L25 14l-2.7 1.9.9 3.2-3.2.9-.9 3.2-3.2-.9L14 25l-1.9-2.7-3.2.9-.9-3.2-3.2-.9.9-3.2L3 14l2.7-1.9-.9-3.2 3.2-.9.9-3.2 3.2.9z" stroke-width="1.6"/></svg>Settings</button>
+  </nav>
+</div>
+<div id="sheetbg"></div><div id="sheet"><div class="h"><span id="shT"></span><span class="sp"></span><button id="shX">Done</button></div><div class="b" id="shB"></div></div>
+<div id="toast"></div>
+<input type="file" id="csvIn" accept=".csv,text/csv,text/plain" class="hide">
+<script src="engine.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
